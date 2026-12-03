@@ -276,6 +276,9 @@ async function sendDeviceSubMenu(botToken, chatId, dbUrl, devId, cachedDev = nul
       { text: "📡 Bangunkan / Cek Live", callback_data: `CMD_PING_${devId}` }
     ],
     [
+      { text: "👁️ Intip Layar", callback_data: `CMD_SCREENSHOT_${devId}` }
+    ],
+    [
       { text: "⬅️ Kembali ke Menu Utama", callback_data: "MENU_MAIN" }
     ]
   ];

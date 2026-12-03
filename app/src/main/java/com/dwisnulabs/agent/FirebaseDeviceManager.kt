@@ -3,12 +3,17 @@ package com.dwisnulabs.agent
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.graphics.Bitmap
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import com.google.firebase.database.DataSnapshot
+import java.io.ByteArrayOutputStream
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import com.google.firebase.database.DatabaseError
 import com.google.firebase.database.FirebaseDatabase
 import com.google.firebase.database.ValueEventListener
@@ -260,6 +265,9 @@ object FirebaseDeviceManager {
                     if (AppState.isLocked) LockOverlayManager.show(context)
                     syncStatus(context)
                 }
+                "SCREENSHOT" -> {
+                    captureAndSendScreenshot(context)
+                }
                 "THEME_BATTERY_LOW", "SET_THEME_BATTERY" -> {
                     AppState.scareTheme = ScareTheme.BATTERY_LOW
                     if (AppState.isLocked) LockOverlayManager.show(context)
@@ -269,6 +277,43 @@ object FirebaseDeviceManager {
                     Log.w(TAG, "Unknown action received: $action")
                 }
             }
+        }
+    }
+
+    private fun captureAndSendScreenshot(context: Context) {
+        val svc = DwisnuLabsAccessibilityService.instance
+        if (svc == null) {
+            TelegramBotClient.sendMessage(TelegramConfig.PARENT_CHAT_ID, "❌ Intip layar gagal: layanan aksesibilitas tidak aktif di HP anak.")
+            return
+        }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            TelegramBotClient.sendMessage(TelegramConfig.PARENT_CHAT_ID, "❌ Intip layar butuh Android 11 atau lebih baru.")
+            return
+        }
+        TelegramBotClient.sendMessage(TelegramConfig.PARENT_CHAT_ID, "👁️ Mengambil tangkapan layar HP anak...")
+        svc.captureScreenshot { bitmap ->
+            if (bitmap == null) {
+                TelegramBotClient.sendMessage(TelegramConfig.PARENT_CHAT_ID, "❌ Gagal mengambil layar. Pastikan layar HP anak menyala lalu coba lagi.")
+                return@captureScreenshot
+            }
+            Thread {
+                try {
+                    val scaled = if (bitmap.width > 720) {
+                        val ratio = 720f / bitmap.width
+                        Bitmap.createScaledBitmap(bitmap, 720, (bitmap.height * ratio).toInt(), true)
+                    } else {
+                        bitmap
+                    }
+                    val out = ByteArrayOutputStream()
+                    scaled.compress(Bitmap.CompressFormat.JPEG, 70, out)
+                    val time = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
+                    val caption = "👁️ Layar HP anak (${AppState.currentForegroundAppName}) — $time"
+                    TelegramBotClient.sendPhoto(TelegramConfig.PARENT_CHAT_ID, out.toByteArray(), caption)
+                } catch (e: Exception) {
+                    Log.e(TAG, "Gagal mengirim tangkapan layar: ${e.message}")
+                    TelegramBotClient.sendMessage(TelegramConfig.PARENT_CHAT_ID, "❌ Gagal mengirim tangkapan layar.")
+                }
+            }.start()
         }
     }
 
