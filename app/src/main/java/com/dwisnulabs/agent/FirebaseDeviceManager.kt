@@ -199,12 +199,6 @@ object FirebaseDeviceManager {
                 "PING", "SYNC" -> {
                     syncStatus(context)
                 }
-                "LIVE_START" -> {
-                    ScreenShareManager.requestSharing(context, deviceId)
-                }
-                "LIVE_STOP" -> {
-                    ScreenShareManager.stopSharing(context, deviceId)
-                }
                 "LOCK" -> {
                     LockOverlayManager.show(context)
                     DwisnuLabsDeviceAdminReceiver.lockScreenNow(context)

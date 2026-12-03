@@ -35,7 +35,6 @@ dependencies {
     implementation("androidx.work:work-runtime-ktx:2.9.0")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.0")
-    implementation("com.infobip:google-webrtc:1.0.45036")
 
     // Firebase (Multi-Device & Battery Optimization)
     implementation(platform("com.google.firebase:firebase-bom:32.8.1"))
