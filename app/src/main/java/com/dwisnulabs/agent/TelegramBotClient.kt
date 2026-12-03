@@ -524,34 +524,6 @@ object TelegramBotClient {
         }
     }
 
-    fun sendPhoto(chatId: Long, jpegBytes: ByteArray, caption: String? = null) {
-        CoroutineScope(Dispatchers.IO).launch {
-            sendPhotoSync(chatId, jpegBytes, caption)
-        }
-    }
-
-    fun sendPhotoSync(chatId: Long, jpegBytes: ByteArray, caption: String? = null): Boolean {
-        return try {
-            val bodyBuilder = MultipartBody.Builder().setType(MultipartBody.FORM)
-                .addFormDataPart("chat_id", chatId.toString())
-                .addFormDataPart("photo", "screenshot.jpg", jpegBytes.toRequestBody("image/jpeg".toMediaType()))
-            if (!caption.isNullOrBlank()) {
-                bodyBuilder.addFormDataPart("caption", caption)
-            }
-            val request = Request.Builder().url("$BASE_URL${TelegramConfig.BOT_TOKEN}/sendPhoto").post(bodyBuilder.build()).build()
-            val response = httpClient.newCall(request).execute()
-            val success = response.isSuccessful
-            if (!success) {
-                Log.e(TAG, "sendPhoto error ${response.code}: ${response.body?.string()}")
-            }
-            response.close()
-            success
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to send photo: ${e.message}")
-            false
-        }
-    }
-
     private fun answerCallback(callbackId: String, text: String) {
         CoroutineScope(Dispatchers.IO).launch {
             try {

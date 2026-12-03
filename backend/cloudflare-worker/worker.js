@@ -11,8 +11,115 @@ const CONFIG = {
   FIREBASE_DB_URL: "https://YOUR_PROJECT_ID-default-rtdb.asia-southeast1.firebasedatabase.app"
 };
 
+const LIVE_VIEWER_HTML = `<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Berbagi Layar Live</title>
+<style>
+  body { margin:0; background:#0b0f14; color:#f8fafc; font-family:system-ui, sans-serif; }
+  .wrap { max-width:720px; margin:0 auto; padding:16px; }
+  h1 { font-size:18px; margin:8px 0; }
+  video { width:100%; background:#000; border-radius:12px; }
+  button { padding:12px 18px; font-size:16px; border:0; border-radius:10px; margin:6px 6px 0 0; }
+  #start { background:#e11d48; color:#fff; }
+  #stop { background:#334155; color:#fff; }
+  #status { margin-top:10px; color:#94a3b8; font-size:14px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Berbagi Layar Live</h1>
+  <video id="screen" autoplay playsinline controls></video>
+  <div>
+    <button id="start">Mulai Menonton</button>
+    <button id="stop">Berhenti</button>
+  </div>
+  <div id="status">Tekan Mulai Menonton untuk tersambung.</div>
+</div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script>
+var params = new URLSearchParams(location.search);
+var deviceId = params.get('device') || '';
+var statusEl = document.getElementById('status');
+function setStatus(t){ statusEl.textContent = t; }
+firebase.initializeApp({
+  apiKey: 'AIzaSyCOi2oeE9_s8zh-QewaplZi6CQ26JhAbHQ',
+  authDomain: 'dwisnulabs-parental-7eb09.firebaseapp.com',
+  databaseURL: 'https://dwisnulabs-parental-7eb09-default-rtdb.asia-southeast1.firebasedatabase.app',
+  projectId: 'dwisnulabs-parental-7eb09'
+});
+var db = firebase.database();
+var pc = null;
+var agentCandRef = null;
+function connect(){
+  if (!deviceId) { setStatus('Perangkat tidak diketahui. Buka tautan dari bot.'); return; }
+  setStatus('Menghubungi HP anak...');
+  pc = new RTCPeerConnection({iceServers: [{urls: 'stun:stun.l.google.com:19302'}]});
+  pc.ontrack = function(e){
+    document.getElementById('screen').srcObject = e.streams[0];
+    setStatus('Live tersambung.');
+  };
+  pc.onicecandidate = function(e){
+    if (e.candidate) {
+      db.ref('live/' + deviceId + '/candidates/viewer').push({
+        sdp: e.candidate.candidate,
+        sdpMLineIndex: e.candidate.sdpMLineIndex,
+        sdpMid: e.candidate.sdpMid
+      });
+    }
+  };
+  pc.oniceconnectionstatechange = function(){
+    if (pc) setStatus('Koneksi: ' + pc.iceConnectionState);
+  };
+  agentCandRef = db.ref('live/' + deviceId + '/candidates/agent');
+  agentCandRef.on('child_added', function(snap){
+    var c = snap.val();
+    if (!c || !c.sdp) return;
+    pc.addIceCandidate(new RTCIceCandidate({candidate: c.sdp, sdpMLineIndex: c.sdpMLineIndex, sdpMid: c.sdpMid}));
+  });
+  db.ref('live/' + deviceId + '/offer').get().then(function(snap){
+    var offer = snap.val();
+    if (!offer || !offer.sdp) { setStatus('Belum ada siaran. Pastikan berbagi layar sudah dimulai dari bot.'); return; }
+    pc.setRemoteDescription(new RTCSessionDescription({type: 'offer', sdp: offer.sdp})).then(function(){
+      return pc.createAnswer();
+    }).then(function(answer){
+      return pc.setLocalDescription(answer).then(function(){ return answer; });
+    }).then(function(answer){
+      return db.ref('live/' + deviceId + '/answer').set({type: 'answer', sdp: answer.sdp});
+    }).then(function(){
+      setStatus('Menunggu video...');
+    }).catch(function(err){
+      setStatus('Gagal tersambung: ' + err.message);
+    });
+  });
+}
+document.getElementById('start').onclick = function(){ connect(); };
+document.getElementById('stop').onclick = function(){
+  if (pc) { pc.close(); pc = null; }
+  if (agentCandRef) { agentCandRef.off(); agentCandRef = null; }
+  if (deviceId) {
+    db.ref('devices/' + deviceId + '/command').set({action: 'LIVE-STOP', timestamp: Date.now()});
+  }
+  document.getElementById('screen').srcObject = null;
+  setStatus('Berbagi layar dihentikan.');
+};
+</script>
+</body>
+</html>
+`;
+
 export default {
   async fetch(request, env, ctx) {
+    const url = new URL(request.url);
+    if (url.pathname === "/live") {
+      return new Response(LIVE_VIEWER_HTML, {
+        status: 200,
+        headers: { "Content-Type": "text/html; charset=utf-8" }
+      });
+    }
     if (request.method !== "POST") {
       return new Response("ChildLock Relay Worker is Active!", { status: 200 });
     }
@@ -276,7 +383,8 @@ async function sendDeviceSubMenu(botToken, chatId, dbUrl, devId, cachedDev = nul
       { text: "📡 Bangunkan / Cek Live", callback_data: `CMD_PING_${devId}` }
     ],
     [
-      { text: "👁️ Intip Layar", callback_data: `CMD_SCREENSHOT_${devId}` }
+      { text: "📺 Berbagi Layar", callback_data: `CMD_LIVE-START_${devId}` },
+      { text: "⏹️ Berhenti Berbagi", callback_data: `CMD_LIVE-STOP_${devId}` }
     ],
     [
       { text: "⬅️ Kembali ke Menu Utama", callback_data: "MENU_MAIN" }

@@ -2,9 +2,6 @@ package com.dwisnulabs.agent
 
 import android.accessibilityservice.AccessibilityService
 import android.content.pm.PackageManager
-import android.graphics.Bitmap
-import android.os.Build
-import android.view.Display
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import org.json.JSONArray
@@ -140,39 +137,6 @@ class DwisnuLabsAccessibilityService : AccessibilityService() {
 
     override fun onInterrupt() {
         Log.w(TAG, "DwisnuLabsAccessibilityService interrupted.")
-    }
-
-    /**
-     * Mengambil tangkapan layar diam-diam (tanpa dialog izin).
-     * Butuh Android 11 (API 30) ke atas. Hasil dikirim lewat [onResult].
-     */
-    fun captureScreenshot(onResult: (Bitmap?) -> Unit) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
-            Log.w(TAG, "takeScreenshot butuh Android 11+.")
-            onResult(null)
-            return
-        }
-        try {
-            takeScreenshot(
-                Display.DEFAULT_DISPLAY,
-                mainExecutor,
-                object : TakeScreenshotCallback {
-                    override fun onSuccess(result: ScreenshotResult) {
-                        val bmp = Bitmap.wrapHardwareBuffer(result.hardwareBuffer, result.colorSpace)
-                            ?.copy(Bitmap.Config.ARGB_8888, false)
-                        onResult(bmp)
-                    }
-
-                    override fun onFailure(errorCode: Int) {
-                        Log.w(TAG, "takeScreenshot gagal, kode: $errorCode")
-                        onResult(null)
-                    }
-                }
-            )
-        } catch (e: Exception) {
-            Log.e(TAG, "captureScreenshot error: ${e.message}")
-            onResult(null)
-        }
     }
 
     private fun getAppLabel(packageName: String): String {
